@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>LevelMovie - Vitrine</title>
+
+<!-- Tailwind CSS pour le style -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Import Maps -->
+<script type="importmap">
+{
+"imports": {
+"react": "https://esm.sh/react@18.2.0",
+"react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+"lucide-react": "https://esm.sh/lucide-react@0.292.0"
+}
+}
+</script>
+
+<!-- Babel -->
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-[#060608] text-white overflow-x-hidden">
+<div id="root"></div>
+
+<script type="text/babel" data-type="module">
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+Play, Info, Search, Search as SearchIcon, X, ChevronLeft, ChevronRight,
+Star, Film, Globe, Shield, CheckCircle, AlertTriangle, Key,
+Users, Tags, Building, Plus, Share2, Bookmark, Server,
+Home, Tv, Clapperboard, History, ArrowDown, ArrowUp, Lock
+} from 'lucide-react';
+
+// --- LOGO LEVEL MOVIE PRO ---
+const LevelMovieLogo = ({ className = "w-6 h-6", color = "currentColor" }) => (
+<svg viewBox="0 0 24 24" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 4V17C5 19.2091 6.79086 21 9 21H20" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+<path d="M10 8.35824C10 7.42436 11.0185 6.8488 11.8153 7.33235L17.5855 10.8242C18.3571 11.2915 18.3571 12.4137 17.5855 12.881L11.8153 16.3728C11.0185 16.8564 10 16.2808 10 15.347V8.35824Z" fill={color}/>
+</svg>
+);
+
+const WatchPartySVG = ({ className }) => (
+<svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+    <polygon points="10 8 15 10 10 12 10 8" fill="currentColor"></polygon>
+    <path d="M7 21h10"></path>
+    <path d="M12 17v4"></path>
+</svg>
+);
+
+const ECOSYSTEM_URL = "https://levelup-ecosystem.com";
+const APP_URL = "https://movie.levelup-ecosystem.com/movie";
+const API_KEY = '027cc951d888c64e5f15dcb853c7347a';
+const BASE_URL = 'https://api.themoviedb.org/3';
+const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+const IMAGE_ORIGINAL = 'https://image.tmdb.org/t/p/original';
+
+const copyToClipboardFallback = (text) => {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try { document.execCommand('copy'); } catch (err) {}
+    document.body.removeChild(textArea);
+};
+
+const getFormatRuntime = (runtime) => {
+    if (!runtime) return '';
+    const h = Math.floor(runtime / 60);
+    const m = runtime % 60;
+    return `${h}h ${m}m`;
+};
+
+// --- DICTIONNAIRE DE TRADUCTION (Allégé pour Visiteur) ---
+const i18n = {
+fr: {
+home: "Accueil",
+series: "Séries",
+movies: "Films",
+premiumModalTitle: "Accès Premium Requis",
+premiumModalDesc: "Pour visionner ce film en intégralité et en qualité 4K, vous devez obtenir une clé d'accès sécurisée via la plateforme centrale LevelUp.",
+getKeyBtn: "Obtenir ma clé",
+openLevelMovieBtn: "Ouvrir LevelMovie",
+laterBtn: "Fermer",
+myList: "Ma liste",
+partyTab: "Salons",
+joinPartyTitle: "Rejoindre un Salon",
+joinPartyDesc: "Entrez le code d'accès pour rejoindre vos amis.",
+createPartyTitle: "Créer un Salon",
+createPartyDesc: "Trouvez un film pour lancer une session de groupe.",
+joinBtn: "Rejoindre",
+partyCodePlaceholder: "Code d'accès...",
+searchPartyMoviePlaceholder: "Rechercher un film à regarder...",
+watchPartyMovies: "Parfait pour regarder entre amis",
+trending: "Tendances Mondiales",
+frenchCinema: "Cinéma Francophone",
+frenchSeries: "Séries Francophones",
+freeVOD: "Films Gratuits",
+topRated: "Chefs-d'œuvre",
+action: "Action & Adrénaline",
+comedy: "Comédies",
+horror: "Frissons & Terreur",
+scifi: "Science-Fiction",
+animation: "Animation & Anime",
+docs: "Documentaires",
+kdrama: "K-Dramas & Séries Asiatiques",
+upcoming: "À Venir (Sorties)",
+nowPlaying: "En Salle Actuellement",
+details: "Plus d'infos",
+connexionBtn: "Connexion",
+createPartyBtn: "Regarder en groupe",
+trailer: "Bande-annonce",
+notFound: "Bande-annonce indisponible",
+match: "Recommandé",
+cast: "Casting Principal",
+similar: "Titres Similaires",
+closePlayer: "Fermer",
+noDesc: "Aucune description disponible.",
+addedList: "Ajouté aux favoris !",
+removedList: "Retiré de la liste",
+searchPlaceholder: "Rechercher...",
+recentSearches: "Recherches récentes",
+linkCopied: "Lien copié !",
+emptyList: "Votre liste est vide.",
+searchResults: "Résultats de recherche",
+noResults: "Aucun résultat trouvé.",
+featured: "À la une",
+play: "Lecture",
+playMovie: "Regarder",
+originalTitle: "Titre Original",
+notSpecified: "Non spécifié",
+trailerPlaying: "Bande-annonce...",
+alreadyInList: "Dans vos favoris",
+addToList: "Ajouter à Ma Liste",
+share: "Partager",
+director: "Réalisation / Écriture",
+genresOrigin: "Genres & Origine",
+prodFinance: "Production / Finance",
+budget: "Budget",
+revenue: "Revenus",
+tmdbReviews: "Notes & Avis TMDB",
+certifiedReviews: "avis certifiés",
+noCasting: "Casting non disponible",
+recentlyViewed: "Récemment consultés",
+externalSources: "Sources Externes",
+audioTip: "Astuce : Si le film ne s'affiche pas, changez de serveur ci-dessous.",
+movieInfo: "Infos du film"
+},
+en: {
+home: "Home",
+series: "TV Shows",
+movies: "Movies",
+premiumModalTitle: "Premium Access Required",
+premiumModalDesc: "To watch this movie in full 4K quality, you must obtain a secure access key via the central LevelUp ecosystem.",
+getKeyBtn: "Get my key",
+openLevelMovieBtn: "Open LevelMovie",
+laterBtn: "Close",
+myList: "My List",
+partyTab: "Parties",
+joinPartyTitle: "Join a Party",
+joinPartyDesc: "Enter the room code to join your friends.",
+createPartyTitle: "Create a Party",
+createPartyDesc: "Find a movie to start a watch party.",
+joinBtn: "Join",
+partyCodePlaceholder: "Access code...",
+searchPartyMoviePlaceholder: "Search for a movie to watch together...",
+watchPartyMovies: "Perfect to watch with friends",
+trending: "Global Trends",
+frenchCinema: "French Spoken Movies",
+frenchSeries: "French Spoken TV",
+freeVOD: "Free Movies",
+topRated: "Masterpieces",
+action: "Action & Adrenaline",
+comedy: "Comedies",
+horror: "Thrills & Terror",
+scifi: "Sci-Fi",
+animation: "Animation & Anime",
+docs: "Documentaries",
+kdrama: "K-Dramas & Asian TV",
+upcoming: "Upcoming Movies",
+nowPlaying: "Now Playing",
+details: "More Info",
+connexionBtn: "Login",
+createPartyBtn: "Watch Together",
+trailer: "Trailer",
+notFound: "Trailer Unavailable",
+match: "Recommended",
+cast: "Main Cast",
+similar: "Similar Titles",
+closePlayer: "Close",
+noDesc: "No description available.",
+addedList: "Added to favorites!",
+removedList: "Removed from list",
+searchPlaceholder: "Search...",
+recentSearches: "Recent searches",
+linkCopied: "Link copied!",
+emptyList: "Your list is empty.",
+searchResults: "Search Results",
+noResults: "No results found.",
+featured: "Featured",
+play: "Play",
+playMovie: "Play Movie",
+originalTitle: "Original Title",
+notSpecified: "Not specified",
+trailerPlaying: "Trailer playing",
+alreadyInList: "In favorites",
+addToList: "Add to My List",
+share: "Share",
+director: "Director / Writer",
+genresOrigin: "Genres & Origin",
+prodFinance: "Production / Finance",
+budget: "Budget",
+revenue: "Revenue",
+tmdbReviews: "TMDB Ratings",
+certifiedReviews: "certified reviews",
+noCasting: "Cast not available",
+recentlyViewed: "Recently Viewed",
+externalSources: "External Sources",
+audioTip: "Tip: If the movie doesn't load, switch to another server below.",
+movieInfo: "Movie Info"
+}
+};
+
+// --- STYLES GLOBAUX ---
+const globalStyles = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap');
+* { user-select: none; -webkit-user-select: none; -ms-overflow-style: none; scrollbar-width: none; }
+input, textarea { user-select: auto; -webkit-user-select: auto; }
+body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #060608; color: white; -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom); padding-top: env(safe-area-inset-top); overflow-x: hidden; }
+::-webkit-scrollbar { display: none; }
+.bg-main { background: radial-gradient(circle at 50% 0%, #15092a 0%, #060608 80%); min-height: 100vh; }
+.markdown-pro { font-size: 14px; line-height: 1.8; color: rgba(255,255,255,0.75); text-align: justify; }
+.splash-text { opacity: 0; position: absolute; transform: scale(0.85); filter: blur(15px); transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1); text-align: center; }
+.splash-text.active { opacity: 1; transform: scale(1); filter: blur(0px); }
+.splash-text.exit { opacity: 0; transform: scale(1.2); filter: blur(30px); }
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+`;
+
+function App() {
+const [lang, setLang] = useState(localStorage.getItem('lm_demo_lang') || 'fr');
+const [showSplash, setShowSplash] = useState(true);
+const [splashStep, setSplashStep] = useState(0);
+const [showPremiumModal, setShowPremiumModal] = useState(false);
+
+const [isScrolled, setIsScrolled] = useState(false);
+const [toasts, setToasts] = useState([]);
+
+const [currentCategory, setCurrentCategory] = useState('home');
+const [searchQuery, setSearchQuery] = useState('');
+const [searchResults, setSearchResults] = useState([]);
+const [recentSearches, setRecentSearches] = useState(JSON.parse(localStorage.getItem('lm_demo_recent_searches') || '[]'));
+const [showRecentSearches, setShowRecentSearches] = useState(false);
+
+const [partySearchQuery, setPartySearchQuery] = useState('');
+const [partySearchResults, setPartySearchResults] = useState([]);
+
+const [heroMovie, setHeroMovie] = useState(null);
+const [pageSeed, setPageSeed] = useState(1);
+
+const [selectedMovie, setSelectedMovie] = useState(null);
+const [modalMode, setModalMode] = useState('info'); 
+
+const [watchlist, setWatchlist] = useState([]);
+const [watchlistData, setWatchlistData] = useState([]);
+const [recentlyViewed, setRecentlyViewed] = useState([]);
+const [isNearBottom, setIsNearBottom] = useState(false);
+const [scrollProgress, setScrollProgress] = useState(0);
+
+const t = i18n[lang] || i18n['fr'];
+
+// 1. Animation de démarrage et Initialisation Locale
+useEffect(() => {
+    // Charge les données locales de la démo
+    const localWl = JSON.parse(localStorage.getItem('lm_demo_watchlist') || '[]');
+    if (localWl.length > 0) {
+        setWatchlistData(localWl);
+        setWatchlist(localWl.map(m => m.id));
+    }
+    const localHist = JSON.parse(localStorage.getItem('lm_demo_history') || '[]');
+    if (localHist.length > 0) setRecentlyViewed(localHist);
+
+    // Animation ultra-rapide
+    const t1 = setTimeout(() => setSplashStep(1), 100);
+    const t2 = setTimeout(() => setSplashStep(2), 800);
+    const t3 = setTimeout(() => setSplashStep(3), 1600);
+    const t4 = setTimeout(() => {
+        setSplashStep(4);
+        setShowSplash(false);
+    }, 2000);
+    
+    const handleScroll = () => setIsScrolled(window.scrollY > 30);
+    window.addEventListener('scroll', handleScroll);
+
+    return () => {
+        clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4);
+        window.removeEventListener('scroll', handleScroll);
+    }
+}, []);
+
+// 2. Gestion Scroll Intelligent
+useEffect(() => {
+const checkScroll = (e) => {
+const target = e.target;
+let currentScroll = 0, maxScroll = 1;
+
+if (target === document || target === window) {
+const scrollPos = window.scrollY + window.innerHeight;
+const scrollHeight = document.documentElement.scrollHeight;
+setIsNearBottom(scrollHeight - scrollPos < 150);
+currentScroll = window.scrollY;
+maxScroll = scrollHeight - window.innerHeight;
+} else if (target && target.classList && target.classList.contains('overflow-y-auto')) {
+setIsNearBottom(target.scrollHeight - target.scrollTop - target.clientHeight < 150);
+currentScroll = target.scrollTop;
+maxScroll = target.scrollHeight - target.clientHeight;
+}
+if (maxScroll > 0) setScrollProgress(Math.min(100, Math.max(0, (currentScroll / maxScroll) * 100)));
+};
+window.addEventListener('scroll', checkScroll, true);
+window.addEventListener('resize', checkScroll);
+return () => { window.removeEventListener('scroll', checkScroll, true); window.removeEventListener('resize', checkScroll); };
+}, []);
+
+const executeSmartScroll = () => {
+const modal = document.querySelector('.overflow-y-auto');
+if (modal && getComputedStyle(modal).overflowY === 'auto' && modal.scrollHeight > modal.clientHeight) {
+const isModalNearBottom = modal.scrollHeight - modal.scrollTop - modal.clientHeight < 150;
+if (isModalNearBottom) modal.scrollTo({ top: 0, behavior: 'smooth' });
+else modal.scrollBy({ top: modal.clientHeight * 0.7, behavior: 'smooth' });
+return;
+}
+if (isNearBottom) window.scrollTo({ top: 0, behavior: 'smooth' });
+else window.scrollBy({ top: window.innerHeight * 0.7, behavior: 'smooth' });
+};
+
+// 3. Toasts & Langue
+const showToast = useCallback((msg, type = 'info') => {
+if(type === 'info') return;
+const id = Date.now() + Math.random();
+setToasts(prev => [...prev, { id, msg, type }]);
+setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3000);
+}, []);
+
+const handleLangToggle = () => {
+const newLang = lang === 'fr' ? 'en' : 'fr';
+setLang(newLang);
+localStorage.setItem('lm_demo_lang', newLang);
+};
+
+const handleLoginRedirect = () => {
+    window.open(ECOSYSTEM_URL, '_blank');
+};
+
+const handleRequirePremium = () => {
+    setShowPremiumModal(true);
+};
+
+// 4. Recherche et Historique de recherche
+const addRecentSearch = (query) => {
+    const q = query.trim();
+    if (!q || q.length < 3) return;
+    let updated = [q, ...recentSearches.filter(item => item.toLowerCase() !== q.toLowerCase())].slice(0, 5);
+    setRecentSearches(updated);
+    localStorage.setItem('lm_demo_recent_searches', JSON.stringify(updated));
+};
+const removeRecentSearch = (query, e) => {
+    e.stopPropagation();
+    let updated = recentSearches.filter(item => item !== query);
+    setRecentSearches(updated);
+    localStorage.setItem('lm_demo_recent_searches', JSON.stringify(updated));
+};
+
+useEffect(() => {
+if (searchQuery.trim() === '' || currentCategory === 'party') { setSearchResults([]); return; }
+const delayDebounceFn = setTimeout(async () => {
+const langCode = lang === 'fr' ? 'fr-FR' : 'en-US';
+try {
+const res = await fetch(`${BASE_URL}/search/multi?api_key=${API_KEY}&language=${langCode}&query=${encodeURIComponent(searchQuery)}&include_adult=false`);
+const data = await res.json();
+setSearchResults(data.results?.filter(m => m.media_type === 'movie' || m.media_type === 'tv') || []);
+addRecentSearch(searchQuery);
+} catch (e) {}
+}, 500);
+return () => clearTimeout(delayDebounceFn);
+}, [searchQuery, lang, currentCategory]);
+
+useEffect(() => {
+if (partySearchQuery.trim() === '' || currentCategory !== 'party') { setPartySearchResults([]); return; }
+const delayDebounceFn = setTimeout(async () => {
+const langCode = lang === 'fr' ? 'fr-FR' : 'en-US';
+try {
+const res = await fetch(`${BASE_URL}/search/movie?api_key=${API_KEY}&language=${langCode}&query=${encodeURIComponent(partySearchQuery)}&include_adult=false`);
+const data = await res.json();
+setPartySearchResults(data.results || []);
+} catch (e) {}
+}, 500);
+return () => clearTimeout(delayDebounceFn);
+}, [partySearchQuery, lang, currentCategory]);
+
+// 5. Actions Films (Local)
+const toggleWatchlist = (movie) => {
+const isAdded = watchlist.includes(movie.id);
+let newList;
+if (isAdded) {
+    newList = watchlistData.filter(m => m.id !== movie.id);
+    showToast(t.removedList, "success");
+} else {
+    const dataObj = {
+        id: movie.id, title: movie.title || movie.name || movie.original_name,
+        poster_path: movie.poster_path, backdrop_path: movie.backdrop_path,
+        vote_average: movie.vote_average, first_air_date: movie.first_air_date || null,
+        release_date: movie.release_date || null, media_type: movie.first_air_date ? 'tv' : 'movie', addedAt: Date.now()
+    };
+    newList = [...watchlistData, dataObj];
+    showToast(t.addedList, "success");
+}
+setWatchlistData(newList);
+setWatchlist(newList.map(m => m.id));
+localStorage.setItem('lm_demo_watchlist', JSON.stringify(newList));
+};
+
+const addToHistory = (movie) => {
+const dataObj = {
+    id: movie.id, title: movie.title || movie.name || movie.original_name,
+    poster_path: movie.poster_path, backdrop_path: movie.backdrop_path,
+    vote_average: movie.vote_average, media_type: movie.first_air_date ? 'tv' : 'movie', viewedAt: Date.now()
+};
+const updatedHistory = [dataObj, ...recentlyViewed.filter(m => m.id !== movie.id)].slice(0, 15);
+setRecentlyViewed(updatedHistory);
+localStorage.setItem('lm_demo_history', JSON.stringify(updatedHistory));
+};
+
+const openModal = (movie, mode = 'info') => {
+setSelectedMovie(movie);
+setModalMode(mode);
+addToHistory(movie);
+};
+
+const handleNavCategory = (cat) => {
+if (currentCategory === cat && (cat === 'home' || cat === 'movie' || cat === 'tv' || cat === 'party')) setPageSeed(Math.floor(Math.random() * 5) + 1);
+else setPageSeed(1);
+setCurrentCategory(cat);
+setSearchQuery('');
+setPartySearchQuery('');
+window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+// --- CONFIGURATION DES LIGNES ---
+const langCode = lang === 'fr' ? 'fr-FR' : 'en-US';
+const rowsConfig = [];
+const buildUrl = (base) => `${base}?api_key=${API_KEY}&language=${langCode}&include_adult=false`;
+
+if (currentCategory === 'home' || currentCategory === 'movie' || currentCategory === 'party') {
+rowsConfig.push(
+{ title: t.trending, url: buildUrl('/trending/movie/week'), large: true, shuffle: false },
+{ title: t.frenchCinema, url: `/discover/movie?api_key=${API_KEY}&language=${langCode}&with_spoken_languages=fr&sort_by=popularity.desc&include_adult=false`, large: false, shuffle: true },
+{ title: t.upcoming, url: buildUrl('/movie/upcoming'), large: false, shuffle: false },
+{ title: t.nowPlaying, url: buildUrl('/movie/now_playing'), large: false, shuffle: false },
+{ title: t.topRated, url: buildUrl('/movie/top_rated'), large: false, shuffle: false },
+{ title: t.action, url: buildUrl('/discover/movie') + '&with_genres=28', large: false, shuffle: true },
+{ title: t.scifi, url: buildUrl('/discover/movie') + '&with_genres=878', large: false, shuffle: true },
+{ title: t.comedy, url: buildUrl('/discover/movie') + '&with_genres=35', large: false, shuffle: true },
+{ title: t.horror, url: buildUrl('/discover/movie') + '&with_genres=27', large: false, shuffle: true },
+{ title: t.romance, url: buildUrl('/discover/movie') + '&with_genres=10749', large: false, shuffle: true }
+);
+} else if (currentCategory === 'tv') {
+rowsConfig.push(
+{ title: t.trending, url: buildUrl('/trending/tv/week'), large: true, shuffle: false },
+{ title: t.frenchSeries, url: `/discover/tv?api_key=${API_KEY}&language=${langCode}&with_spoken_languages=fr&sort_by=popularity.desc&include_adult=false`, large: false, shuffle: true },
+{ title: t.asianDrama, url: `/discover/tv?api_key=${API_KEY}&language=${langCode}&with_original_language=ko&include_adult=false`, large: false, shuffle: true },
+{ title: t.topRated, url: buildUrl('/tv/top_rated'), large: false, shuffle: false },
+{ title: t.action, url: buildUrl('/discover/tv') + '&with_genres=10759', large: false, shuffle: true },
+{ title: t.comedy, url: buildUrl('/discover/tv') + '&with_genres=35', large: false, shuffle: true },
+{ title: t.dramaPassion, url: buildUrl('/discover/tv') + '&with_genres=18', large: false, shuffle: true },
+{ title: t.sciFiFantasy, url: buildUrl('/discover/tv') + '&with_genres=10765', large: false, shuffle: true }
+);
+}
+
+// --- ECRAN DE CHARGEMENT ---
+if (showSplash) {
+return (
+<div className={`fixed inset-0 z-[9999] bg-[#060608] flex items-center justify-center flex-col transition-opacity duration-500 ${splashStep === 3 ? 'opacity-0' : 'opacity-100'}`}>
+<style>{globalStyles}</style>
+<div className={`splash-text flex flex-col items-center ${splashStep === 1 ? 'active' : ''} ${splashStep >= 2 ? 'exit' : ''}`}>
+<LevelMovieLogo className="w-20 h-20 text-[#a855f7] mb-6" />
+<div className="text-4xl font-black tracking-widest"><span className="text-white">Level</span><span className="text-[#a855f7]">Movie</span></div>
+</div>
+<div className={`splash-text flex flex-col items-center justify-center ${splashStep === 2 ? 'active' : ''} ${splashStep >= 3 ? 'exit' : ''}`}>
+<span className="text-white font-black tracking-[0.6em] text-2xl uppercase">LevelUp</span>
+<span className="text-[10px] font-bold tracking-[0.5em] text-[#a855f7] mt-4 uppercase">Demo Version</span>
+</div>
+</div>
+);
+}
+
+return (
+<div className="bg-main text-white min-h-screen">
+<style>{globalStyles}</style>
+
+{/* TOASTS */}
+<div className="fixed top-4 right-4 md:top-6 md:right-6 z-[9999] flex flex-col gap-3 pointer-events-none items-end">
+{toasts.map(toast => {
+let icon = <CheckCircle className="w-5 h-5 text-green-400" />;
+let colorClass = 'border-green-500/30 bg-[#0a0a0f]/95 text-green-50';
+if (toast.type === 'error') {
+icon = <AlertTriangle className="w-5 h-5 text-red-400" />;
+colorClass = 'border-red-500/30 bg-[#0a0a0f]/95 text-red-50';
+}
+return (
+<div key={toast.id} className={`flex items-center gap-4 p-4 rounded-2xl backdrop-blur-3xl border shadow-2xl transition-all duration-500 animate-in slide-in-from-right fade-in ${colorClass} min-w-[280px] pointer-events-auto`}>
+{icon} <span className="text-[12px] font-bold tracking-wide">{toast.msg}</span>
+</div>
+);
+})}
+</div>
+
+{/* HEADER */}
+<header className={`fixed top-0 w-full z-50 transition-all duration-500 ease-in-out flex items-center justify-between px-4 md:px-10 py-3 md:py-4 ${isScrolled ? 'bg-black/80 backdrop-blur-2xl border-b border-white/5 shadow-xl' : 'bg-gradient-to-b from-[#060608] via-[#060608]/90 to-transparent'}`}>
+<div className="flex items-center space-x-6 md:space-x-10">
+<div className="flex items-center gap-3 cursor-pointer outline-none" onClick={() => handleNavCategory('home')}>
+<h1 className="text-xl md:text-2xl font-black tracking-widest leading-none drop-shadow-lg flex items-center gap-2">
+<LevelMovieLogo className="w-6 h-6 text-[#a855f7] sm:hidden" />
+<span className="hidden sm:inline"><span className="text-white">Level</span><span className="text-[#a855f7]">Movie</span></span>
+</h1>
+</div>
+
+<nav className="hidden lg:flex space-x-6 text-[12px] font-bold uppercase tracking-widest text-white/60">
+<button onClick={() => handleNavCategory('home')} className={`transition-colors hover:text-white outline-none ${currentCategory === 'home' ? 'text-[#a855f7]' : ''}`}>{t.home}</button>
+<button onClick={() => handleNavCategory('tv')} className={`transition-colors hover:text-white outline-none ${currentCategory === 'tv' ? 'text-[#a855f7]' : ''}`}>{t.series}</button>
+<button onClick={() => handleNavCategory('movie')} className={`transition-colors hover:text-white outline-none ${currentCategory === 'movie' ? 'text-[#a855f7]' : ''}`}>{t.movies}</button>
+<button onClick={() => handleNavCategory('party')} className={`transition-colors hover:text-white outline-none flex items-center gap-1.5 ${currentCategory === 'party' ? 'text-[#a855f7]' : ''}`}><Users className="w-3.5 h-3.5"/> {t.partyTab}</button>
+<button onClick={() => handleNavCategory('watchlist')} className={`transition-colors hover:text-white outline-none ${currentCategory === 'watchlist' ? 'text-[#a855f7]' : ''}`}>{t.myList}</button>
+</nav>
+</div>
+
+<div className="flex items-center space-x-3 md:space-x-5">
+{currentCategory !== 'party' && (
+<div className="flex items-center relative hidden sm:flex">
+    <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onFocus={() => setShowRecentSearches(true)} onBlur={() => setTimeout(() => setShowRecentSearches(false), 200)} placeholder={t.searchPlaceholder} className="bg-[#151520] border border-white/10 text-white text-xs px-4 py-2 rounded-full outline-none w-48 focus:border-[#a855f7] transition-colors shadow-inner" />
+    {showRecentSearches && recentSearches.length > 0 && !searchQuery && (
+        <div className="absolute top-full left-0 w-full mt-2 bg-[#151520] border border-white/10 rounded-xl shadow-2xl py-2 z-50 animate-in slide-in-from-top-2 duration-200">
+            <div className="px-4 py-1.5 text-[9px] text-white/40 uppercase font-black tracking-widest mb-1">{t.recentSearches}</div>
+            {recentSearches.map(s => (
+                <div key={s} className="flex items-center justify-between px-4 py-2 hover:bg-white/5 cursor-pointer group" onClick={() => { setSearchQuery(s); setShowRecentSearches(false); }}>
+                    <div className="flex items-center gap-2"><History className="w-3 h-3 text-white/30" /><span className="text-xs text-white/80">{s}</span></div>
+                    <button onClick={(e) => removeRecentSearch(s, e)} className="text-white/30 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity outline-none"><X className="w-3 h-3" /></button>
+                </div>
+            ))}
+        </div>
+    )}
+</div>
+)}
+
+{/* BOUTONS LANGUE ET CONNEXION (Style Violet Pro) */}
+<div className="flex items-center gap-2 md:gap-3">
+    <button onClick={handleLangToggle} className="flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 md:px-4 md:py-2 rounded-full transition-all text-white/70 hover:text-white text-[10px] md:text-[11px] font-bold uppercase tracking-widest backdrop-blur-md outline-none shrink-0">
+        <Globe className="w-3.5 h-3.5 text-[#a855f7] mr-1" /> {lang === 'fr' ? 'EN' : 'FR'}
+    </button>
+    <button onClick={handleLoginRedirect} className="relative group overflow-hidden bg-gradient-to-r from-purple-600 to-pink-600 text-white px-5 md:px-6 py-2 rounded-full font-black uppercase tracking-[0.15em] transition-all duration-300 active:scale-95 shadow-[0_0_20px_rgba(168,85,247,0.4)] hover:shadow-[0_0_30px_rgba(168,85,247,0.6)] text-[10px] md:text-[11px] flex items-center gap-2 outline-none shrink-0">
+        <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-white/0 via-white/30 to-white/0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></span>
+        <Lock className="w-3.5 h-3.5 relative z-10" /> 
+        <span className="hidden sm:inline relative z-10">{t.connexionBtn}</span>
+    </button>
+</div>
+</div>
+</header>
+
+{/* NAVBAR MOBILE */}
+<nav className="lg:hidden fixed bottom-0 w-full z-50 bg-[#060608]/95 backdrop-blur-xl border-t border-white/5 flex justify-evenly items-center py-3 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] pb-[env(safe-area-inset-bottom)]">
+<button onClick={() => handleNavCategory('home')} className={`flex flex-col items-center gap-1 transition-colors outline-none w-1/5 ${currentCategory === 'home' ? 'text-[#a855f7]' : 'text-white/50 hover:text-white'}`}>
+<Home className="w-5 h-5" /> <span className="text-[9px] font-bold uppercase tracking-widest">{t.home}</span>
+</button>
+<button onClick={() => handleNavCategory('tv')} className={`flex flex-col items-center gap-1 transition-colors outline-none w-1/5 ${currentCategory === 'tv' ? 'text-[#a855f7]' : 'text-white/50 hover:text-white'}`}>
+<Tv className="w-5 h-5" /> <span className="text-[9px] font-bold uppercase tracking-widest">{t.series}</span>
+</button>
+<button onClick={() => handleNavCategory('party')} className={`flex flex-col items-center gap-1 transition-colors outline-none w-1/5 ${currentCategory === 'party' ? 'text-[#a855f7]' : 'text-white/50 hover:text-white'}`}>
+<Users className="w-5 h-5" /> <span className="text-[9px] font-bold uppercase tracking-widest">{t.partyTab}</span>
+</button>
+<button onClick={() => handleNavCategory('movie')} className={`flex flex-col items-center gap-1 transition-colors outline-none w-1/5 ${currentCategory === 'movie' ? 'text-[#a855f7]' : 'text-white/50 hover:text-white'}`}>
+<Clapperboard className="w-5 h-5" /> <span className="text-[9px] font-bold uppercase tracking-widest">{t.movies}</span>
+</button>
+<button onClick={() => handleNavCategory('watchlist')} className={`flex flex-col items-center gap-1 transition-colors outline-none w-1/5 ${currentCategory === 'watchlist' ? 'text-[#a855f7]' : 'text-white/50 hover:text-white'}`}>
+<Bookmark className="w-5 h-5" /> <span className="text-[9px] font-bold uppercase tracking-widest">{t.myList}</span>
+</button>
+</nav>
+
+{/* CONTENU PRINCIPAL */}
+{searchQuery ? (
+<div className="pt-24 px-4 md:px-14 pb-24 relative z-30 min-h-screen">
+<h2 className="text-xl md:text-2xl font-black text-white uppercase tracking-widest border-l-4 border-[#a855f7] pl-3">{t.searchResults}</h2>
+<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mt-6">
+{searchResults.length > 0 ? searchResults.map(movie => {
+if(!movie.poster_path) return null;
+return (
+<div key={movie.id} className="relative cursor-pointer rounded-xl overflow-hidden shadow-lg border border-white/5 bg-[#151520] hover:scale-105 transition-transform" onClick={() => openModal(movie, 'info')}>
+<img className="object-cover w-full h-[220px] md:h-[280px]" src={`${IMAGE_BASE_URL}${movie.poster_path}`} loading="lazy" alt="" />
+</div>
+);
+}) : <p className="text-white/50 py-10 col-span-full text-center">{t.noResults}</p>}
+</div>
+</div>
+) : currentCategory === 'watchlist' ? (
+<div className="pt-24 px-0 pb-24 min-h-screen">
+<h2 className="text-xl md:text-2xl font-black text-white uppercase tracking-widest pl-4 md:pl-14 mb-6"><Bookmark className="w-6 h-6 text-[#a855f7] inline mr-2" /> {t.myList}</h2>
+{watchlistData.length === 0 ? (
+<div className="flex flex-col items-center justify-center py-32 opacity-50">
+<Bookmark className="w-16 h-16 mb-4" />
+<p className="text-sm uppercase tracking-widest font-bold">{t.emptyList}</p>
+</div>
+) : (
+<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-4 md:px-14">
+{watchlistData.map(movie => (
+<div key={movie.id} className="relative cursor-pointer rounded-xl overflow-hidden shadow-lg border border-white/5 bg-[#151520] hover:scale-105 transition-transform" onClick={() => openModal(movie, 'info')}>
+<img className="object-cover w-full h-[220px] md:h-[280px]" src={`${IMAGE_BASE_URL}${movie.poster_path}`} loading="lazy" alt="" />
+</div>
+))}
+</div>
+)}
+</div>
+) : currentCategory === 'party' ? (
+<div className="pt-10 px-4 md:px-14 pb-24 min-h-screen relative z-30 w-full max-w-[2000px] mx-auto">
+    
+    {/* Interface intégrée pour rejoindre/créer */}
+    <div className="w-full bg-gradient-to-r from-[#a855f7]/10 to-transparent border border-white/10 rounded-[2rem] p-6 md:p-12 backdrop-blur-md shadow-2xl mb-12 animate-in fade-in zoom-in duration-500 flex flex-col md:flex-row gap-10 items-center">
+        <div className="flex-1 text-center md:text-left w-full">
+            <div className="w-16 h-16 rounded-full bg-[#a855f7]/20 flex items-center justify-center border border-[#a855f7]/30 shadow-[0_0_20px_rgba(168,85,247,0.3)] mx-auto md:mx-0 mb-4">
+                <WatchPartySVG className="w-8 h-8 text-[#a855f7]" />
+            </div>
+            <h2 className="text-2xl md:text-4xl font-black uppercase tracking-widest mb-2">{t.joinPartyTitle}</h2>
+            <p className="text-white/60 text-xs md:text-sm">{t.joinPartyDesc}</p>
+            
+            <div className="flex mt-6 bg-black/50 border border-white/10 rounded-full p-1 shadow-inner opacity-90 w-full max-w-sm mx-auto md:mx-0">
+                <input 
+                    type="text" 
+                    id="partyCodeInput"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck="false"
+                    disabled
+                    placeholder={t.partyCodePlaceholder}
+                    className="flex-1 bg-transparent px-4 py-2.5 text-white/40 font-mono text-[11px] md:text-xs outline-none uppercase tracking-[0.1em] cursor-not-allowed"
+                />
+                <button 
+                    onClick={handleRequirePremium}
+                    className="relative group overflow-hidden bg-gradient-to-r from-purple-600 to-pink-600 text-white px-6 py-2.5 rounded-full font-black uppercase tracking-widest transition-all duration-300 active:scale-95 text-[10px] md:text-[11px] shadow-[0_0_20px_rgba(168,85,247,0.4)] flex items-center gap-1.5"
+                >
+                    <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-white/0 via-white/30 to-white/0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></span>
+                    <Lock className="w-3.5 h-3.5 hidden sm:block relative z-10" /> 
+                    <span className="relative z-10">{t.connexionBtn}</span>
+                </button>
+            </div>
+        </div>
+        
+        <div className="hidden md:block w-px h-40 bg-white/10"></div>
+        
+        <div className="flex-1 w-full mt-6 md:mt-0">
+            <h2 className="text-xl md:text-2xl font-black uppercase tracking-widest mb-2 border-l-4 border-[#a855f7] pl-3">{t.createPartyTitle}</h2>
+            <p className="text-white/60 text-xs md:text-sm mb-4">{t.createPartyDesc}</p>
+            <div className="relative max-w-lg mx-auto md:mx-0">
+                <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+                <input 
+                    type="text" 
+                    value={partySearchQuery}
+                    onChange={(e) => setPartySearchQuery(e.target.value)}
+                    placeholder={t.searchPartyMoviePlaceholder}
+                    className="w-full bg-[#151520] border border-white/10 rounded-xl pl-12 pr-4 py-3.5 text-white text-sm outline-none focus:border-[#a855f7] transition-colors shadow-inner"
+                />
+            </div>
+        </div>
+    </div>
+
+    {partySearchQuery ? (
+        <div>
+            <h2 className="text-lg md:text-xl font-black text-white uppercase tracking-widest mb-6">{t.searchResults}</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
+                {partySearchResults.length > 0 ? partySearchResults.map(movie => {
+                if(!movie.poster_path) return null;
+                return (
+                <div key={movie.id} className="relative cursor-pointer rounded-2xl overflow-hidden shadow-lg border border-white/5 bg-[#151520] hover:scale-105 transition-transform" onClick={() => openModal(movie, 'info')}>
+                <img className="object-cover w-full aspect-[2/3]" src={`${IMAGE_BASE_URL}${movie.poster_path}`} loading="lazy" alt="" />
+                </div>
+                );
+                }) : <p className="text-white/50 py-10 col-span-full text-center">{t.noResults}</p>}
+            </div>
+        </div>
+    ) : (
+        <div>
+            <h2 className="text-lg md:text-xl font-black text-white uppercase tracking-widest border-l-4 border-[#a855f7] pl-3 mb-6 animate-in slide-in-from-left duration-700">{t.watchPartyMovies}</h2>
+            <main className="relative space-y-8 md:space-y-10">
+                {rowsConfig.map((row, i) => (
+                    <Row key={i} title={row.title} fetchUrl={row.url} isLarge={row.large} shuffle={row.shuffle} onMovieClick={(m) => openModal(m, 'info')} pageSeed={pageSeed} />
+                ))}
+            </main>
+        </div>
+    )}
+</div>
+) : (
+<>
+<Banner url={buildUrl('/trending/all/week')} onPlay={() => openModal(heroMovie, 'play')} onInfo={() => openModal(heroMovie, 'info')} setHero={setHeroMovie} heroMovie={heroMovie} t={t} pageSeed={pageSeed} />
+
+<main className="pb-24 relative z-20 space-y-8 md:space-y-10 mt-6 md:-mt-10">
+{recentlyViewed.length > 0 && (
+<div className="group relative ml-4 md:ml-12 animate-in fade-in duration-700">
+<h2 className="text-white/90 text-[13px] md:text-lg font-black mb-3 md:mb-5 uppercase tracking-[0.2em] border-l-4 border-[#a855f7] pl-3 md:pl-4 drop-shadow-sm flex items-center gap-3">
+{t.recentlyViewed} <History className="w-4 h-4 text-[#a855f7]" />
+</h2>
+<div className="flex overflow-y-hidden overflow-x-scroll py-2 md:py-4 space-x-3 md:space-x-5 no-scrollbar pr-8">
+{recentlyViewed.map(movie => (
+<div key={movie.id} className="relative flex-none cursor-pointer rounded-xl overflow-hidden shadow-lg border border-[#a855f7]/30 bg-[#151520] hover:scale-105 transition-transform" onClick={() => openModal(movie, 'info')}>
+<img className="object-cover w-[140px] md:w-[200px] h-[210px] md:h-[300px]" src={`${IMAGE_BASE_URL}${movie.poster_path}`} loading="lazy" draggable="false" alt=""/>
+</div>
+))}
+</div>
+</div>
+)}
+
+{rowsConfig.map((row, i) => (
+<Row key={i} title={row.title} fetchUrl={row.url} isLarge={row.large} shuffle={row.shuffle} onMovieClick={(m) => openModal(m, 'info')} pageSeed={pageSeed} />
+))}
+</main>
+</>
+)}
+
+{/* MODAL MOVIE */}
+{selectedMovie && (
+<MovieModal
+movie={selectedMovie}
+mode={modalMode}
+onClose={() => setSelectedMovie(null)}
+onSelectSimilar={(m) => { setSelectedMovie(m); setModalMode('info'); addToHistory(m); }}
+t={t}
+lang={langCode}
+watchlist={watchlist}
+toggleWatchlist={toggleWatchlist}
+showToast={showToast}
+onRequirePremium={handleRequirePremium}
+/>
+)}
+
+{/* MODAL PREMIUM (VISITEUR) - Design Horizontal Extra Large */}
+{showPremiumModal && (
+    <div className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="bg-[#0a0a0f] border border-[#a855f7]/30 rounded-[2rem] p-8 md:p-12 max-w-4xl w-full shadow-[0_0_80px_rgba(168,85,247,0.3)] animate-in zoom-in duration-300 flex flex-col md:flex-row items-center md:items-stretch gap-8 md:gap-12">
+            
+            {/* Section Message (Gauche) */}
+            <div className="flex-1 text-center md:text-left flex flex-col justify-center">
+                <div className="w-16 h-16 md:w-20 md:h-20 bg-[#a855f7]/10 rounded-full flex items-center justify-center mx-auto md:mx-0 mb-6 shadow-inner border border-[#a855f7]/20">
+                    <Lock className="w-8 h-8 md:w-10 md:h-10 text-[#a855f7]" />
+                </div>
+                <h3 className="text-2xl md:text-4xl font-black text-white mb-4 uppercase tracking-widest leading-tight">{t.premiumModalTitle}</h3>
+                <p className="text-white/60 text-sm md:text-base leading-relaxed max-w-md mx-auto md:mx-0 text-justify md:text-left">
+                    {t.premiumModalDesc}
+                </p>
+            </div>
+
+            {/* Ligne de séparation (Verticale sur PC, Horizontale sur mobile) */}
+            <div className="hidden md:block w-px bg-white/10"></div>
+            <div className="md:hidden h-px w-full bg-white/10"></div>
+            
+            {/* Section Boutons (Droite) */}
+            <div className="flex-1 flex flex-col justify-center gap-4 w-full">
+                <button onClick={() => { setShowPremiumModal(false); handleLoginRedirect(); }} className="relative group overflow-hidden w-full py-5 md:py-6 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-2xl text-xs md:text-sm font-black uppercase tracking-widest shadow-[0_0_30px_rgba(168,85,247,0.4)] hover:shadow-[0_0_50px_rgba(168,85,247,0.6)] transition-all active:scale-95 outline-none flex items-center justify-center gap-3 border border-purple-500/50">
+                    <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-white/0 via-white/30 to-white/0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></span>
+                    <Key className="w-5 h-5 relative z-10" />
+                    <span className="relative z-10">{t.getKeyBtn}</span>
+                </button>
+
+                <a href={APP_URL} target="_blank" rel="noreferrer" className="w-full py-5 md:py-6 bg-white/5 hover:bg-white/10 text-white/80 hover:text-white rounded-2xl text-xs md:text-sm font-bold uppercase tracking-widest transition-all outline-none border border-white/10 flex items-center justify-center gap-2 no-underline active:scale-95">
+                    <Play className="w-5 h-5" />
+                    <span>{t.openLevelMovieBtn}</span>
+                </a>
+
+                <button onClick={() => setShowPremiumModal(false)} className="mt-2 text-white/40 hover:text-white text-[10px] md:text-xs font-bold uppercase tracking-widest transition-colors outline-none text-center underline underline-offset-4">
+                    {t.laterBtn}
+                </button>
+            </div>
+            
+        </div>
+    </div>
+)}
+
+{/* BOUTON SMART SCROLL */}
+{!selectedMovie && (
+<div className="fixed bottom-20 md:bottom-10 right-4 md:right-8 z-[8500] flex items-center justify-center w-14 h-14">
+<svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]">
+<circle cx="28" cy="28" r="26" stroke="rgba(255,255,255,0.05)" strokeWidth="2" fill="none" />
+<circle cx="28" cy="28" r="26" stroke="#a855f7" strokeWidth="2.5" fill="none" strokeDasharray="163.36" strokeDashoffset={163.36 - (scrollProgress / 100) * 163.36} strokeLinecap="round" className="transition-all duration-200 ease-out"/>
+</svg>
+<button onClick={executeSmartScroll} className="w-11 h-11 bg-[#060608]/80 backdrop-blur-md hover:bg-[#a855f7] text-[#a855f7] hover:text-white rounded-full flex items-center justify-center transition-all active:scale-95 outline-none group" title="Défilement intelligent">
+{isNearBottom ? <ArrowUp className="w-5 h-5 group-hover:animate-bounce" /> : <ArrowDown className="w-5 h-5 group-hover:animate-bounce" />}
+</button>
+</div>
+)}
+
+</div>
+);
+}
+
+// --- BANNER COMPONENT ---
+function Banner({ url, onPlay, onInfo, setHero, heroMovie, t, pageSeed }) {
+useEffect(() => {
+const fetchMovie = async () => {
+try {
+const req1 = fetch(`${BASE_URL}${url}&page=${pageSeed}`);
+const req2 = fetch(`${BASE_URL}${url}&page=${pageSeed + 1}`);
+const [res1, res2] = await Promise.all([req1, req2]);
+const data1 = await res1.json();
+const data2 = await res2.json();
+const combined = [...(data1.results||[]), ...(data2.results||[])];
+let valids = combined.filter(m => m.backdrop_path && m.adult !== true);
+setHero(valids[Math.floor(Math.random() * valids.length)]);
+} catch(e) {}
+};
+fetchMovie();
+}, [url, pageSeed]);
+
+if (!heroMovie) return <div className="h-[80vh] w-full bg-[#060608] animate-pulse"></div>;
+
+return (
+<header className="relative h-[65vh] md:h-[80vh] min-h-[500px] text-white transition-all duration-700 bg-[#060608]" style={{ backgroundSize: 'cover', backgroundPosition: '50% 20%', backgroundImage: `url("${IMAGE_ORIGINAL}${heroMovie.backdrop_path}")` }}>
+<div className="absolute inset-0 bg-gradient-to-r from-[#060608] via-[#060608]/70 to-transparent w-full md:w-[80%]"></div>
+<div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-transparent to-[#060608]/40 h-full"></div>
+
+<div className="relative z-10 flex flex-col justify-end h-full px-4 md:px-14 pb-12 md:pb-24 max-w-4xl w-full">
+<div className="flex items-center space-x-3 mb-3 md:mb-4 animate-in slide-in-from-left duration-500">
+<span className="text-white/80 font-black tracking-[0.3em] text-[9px] md:text-[11px] uppercase bg-white/5 px-3 py-1 rounded-full border border-white/10 shadow-sm"><LevelMovieLogo className="w-3 h-3 text-[#a855f7] inline mr-1" /> {t.featured}</span>
+</div>
+
+<h1 className="text-4xl md:text-6xl lg:text-7xl font-black pb-2 tracking-tighter text-white drop-shadow-[0_0_30px_rgba(0,0,0,0.9)] leading-tight animate-in slide-in-from-bottom duration-700 line-clamp-3">
+{heroMovie.title || heroMovie.name}
+</h1>
+
+<div className="flex items-center gap-3 mt-1 mb-3 text-[10px] md:text-xs font-bold text-white/60 uppercase tracking-widest">
+<span className="text-green-400 border border-green-400/30 bg-green-400/10 px-2 py-0.5 rounded shadow-sm">{t.match}</span>
+<span>{(heroMovie.release_date || heroMovie.first_air_date || '').substring(0,4)}</span>
+<span><Star className="w-3 h-3 text-[#a855f7] inline mb-0.5" /> {heroMovie.vote_average?.toFixed(1)}</span>
+</div>
+
+<p className="w-full text-[12px] md:text-[15px] text-white/80 font-medium leading-relaxed max-w-2xl text-justify drop-shadow-lg animate-in fade-in duration-1000 delay-300 line-clamp-3 md:line-clamp-4">
+{heroMovie.overview}
+</p>
+
+<div className="flex flex-wrap gap-3 mt-5 md:mt-6">
+<button onClick={onPlay} className="flex-1 md:flex-none items-center justify-center flex gap-2 px-6 md:px-8 py-3 bg-white text-black rounded-xl text-[11px] md:text-[13px] font-black uppercase tracking-widest hover:bg-gray-200 transition-all shadow-[0_0_30px_rgba(255,255,255,0.3)] active:scale-95 outline-none">
+<Play className="w-4 h-4 fill-black" /> <span>{t.play}</span>
+</button>
+<button onClick={onInfo} className="flex-1 md:flex-none items-center justify-center flex gap-2 px-6 md:px-8 py-3 bg-white/10 border border-white/20 rounded-xl text-[11px] md:text-[13px] font-bold text-white uppercase tracking-widest hover:bg-white/20 transition-all active:scale-95 backdrop-blur-md outline-none">
+<Info className="w-4 h-4" /> <span>{t.details}</span>
+</button>
+</div>
+</div>
+</header>
+);
+}
+
+// --- ROW COMPONENT ---
+function Row({ title, fetchUrl, isLarge, onMovieClick, pageSeed }) {
+const [movies, setMovies] = useState([]);
+const rowRef = useRef(null);
+
+useEffect(() => {
+const fetchM = async () => {
+try {
+const reqs = [];
+for (let i = 0; i < 4; i++) {
+reqs.push(fetch(`${BASE_URL}${fetchUrl}&page=${pageSeed + i}`));
+}
+const responses = await Promise.all(reqs);
+const dataPromises = responses.map(r => r.json());
+const allData = await Promise.all(dataPromises);
+
+let combined = [];
+allData.forEach(d => { if(d.results) combined = [...combined, ...d.results]; });
+
+const uniqueMovies = Array.from(new Set(combined.map(a => a.id)))
+.map(id => combined.find(a => a.id === id))
+.filter(m => m && m.poster_path && m.adult !== true);
+
+setMovies(uniqueMovies);
+} catch(e) {}
+};
+fetchM();
+}, [fetchUrl, pageSeed]);
+
+let isDown = false; let startX; let scrollLeft;
+const handleMouseDown = (e) => { isDown = true; startX = e.pageX - rowRef.current.offsetLeft; scrollLeft = rowRef.current.scrollLeft; };
+const handleMouseLeave = () => { isDown = false; };
+const handleMouseUp = () => { isDown = false; };
+const handleMouseMove = (e) => { if (!isDown) return; e.preventDefault(); const x = e.pageX - rowRef.current.offsetLeft; rowRef.current.scrollLeft = scrollLeft - (x - startX) * 2; };
+const scrollAction = (direction) => { if (rowRef.current) rowRef.current.scrollBy({ left: direction === 'left' ? -400 : 400, behavior: 'smooth' }); }
+
+if (movies.length === 0) return null;
+
+return (
+<div className="group relative ml-4 md:ml-12 animate-in fade-in duration-700">
+<h2 className="text-white/90 text-[13px] md:text-lg font-black mb-3 md:mb-5 uppercase tracking-[0.2em] border-l-4 border-[#a855f7] pl-3 md:pl-4 drop-shadow-sm flex items-center gap-3">
+{title} <ChevronRight className="w-4 h-4 text-white/30" />
+</h2>
+<div onClick={() => scrollAction('left')} className="absolute left-0 top-12 bottom-0 z-40 w-10 bg-gradient-to-r from-[#060608] via-[#060608]/80 to-transparent opacity-0 md:group-hover:opacity-100 flex items-center justify-start cursor-pointer transition-opacity duration-300 -ml-4 md:-ml-12 hidden md:flex outline-none">
+<ChevronLeft className="text-white hover:text-[#a855f7] transition-colors w-10 h-10 ml-1 drop-shadow-lg" />
+</div>
+<div ref={rowRef} onMouseDown={handleMouseDown} onMouseLeave={handleMouseLeave} onMouseUp={handleMouseUp} onMouseMove={handleMouseMove} className="flex overflow-y-hidden overflow-x-scroll py-2 md:py-4 space-x-3 md:space-x-5 no-scrollbar pr-8 cursor-grab active:cursor-grabbing">
+{movies.map(movie => {
+const imgClass = isLarge ? 'w-[140px] md:w-[200px] h-[210px] md:h-[300px]' : 'w-[200px] md:w-[260px] h-[112px] md:h-[146px]';
+const imgSrc = `${IMAGE_BASE_URL}${isLarge ? movie.poster_path : (movie.backdrop_path || movie.poster_path)}`;
+return (
+<div key={movie.id} className="relative flex-none movie-card-hover cursor-pointer rounded-xl overflow-hidden shadow-lg border border-white/5 bg-[#151520]" onClick={() => onMovieClick(movie)}>
+<img className={`object-cover ${imgClass} transition-opacity duration-500`} src={imgSrc} loading="lazy" alt="" draggable="false"/>
+<div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3 md:p-4 pointer-events-none">
+<p className="text-white font-black text-[10px] md:text-sm uppercase tracking-wider truncate drop-shadow-md">{movie.title || movie.name}</p>
+<div className="flex items-center gap-2 mt-1 md:mt-2">
+<span className="text-[#a855f7] font-bold text-[9px] md:text-[10px]"><Star className="w-3 h-3 inline mb-0.5" /> {movie.vote_average?.toFixed(1)}</span>
+</div>
+</div>
+</div>
+)
+})}
+</div>
+<div onClick={() => scrollAction('right')} className="absolute right-0 top-12 bottom-0 z-40 w-12 bg-gradient-to-l from-[#060608] via-[#060608]/80 to-transparent opacity-0 md:group-hover:opacity-100 flex items-center justify-end cursor-pointer transition-opacity duration-300 hidden md:flex outline-none">
+<ChevronRight className="text-white hover:text-[#a855f7] transition-colors w-10 h-10 mr-2 drop-shadow-lg" />
+</div>
+</div>
+)
+}
+
+// --- MOVIE MODAL (VISITEUR) ---
+function MovieModal({ movie, mode, onClose, onSelectSimilar, t, lang, watchlist, toggleWatchlist, showToast, onRequirePremium }) {
+const [details, setDetails] = useState(null);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState(false);
+const [modalMode, setModalMode] = useState(mode); 
+const [iframeLoading, setIframeLoading] = useState(true);
+
+const isTV = movie.first_air_date !== undefined;
+const typeStr = isTV ? 'tv' : 'movie';
+const isAddedToWatchlist = watchlist.includes(movie.id);
+
+useEffect(() => {
+const fetchDetails = async () => {
+try {
+const res = await fetch(`${BASE_URL}/${typeStr}/${movie.id}?api_key=${API_KEY}&language=${lang}&append_to_response=credits,similar,videos`);
+const data = await res.json();
+setDetails(data);
+setLoading(false);
+} catch (e) {
+setError(true);
+setLoading(false);
+}
+};
+fetchDetails();
+}, [movie, typeStr, lang]);
+
+useEffect(() => {
+    setModalMode(mode);
+}, [mode]);
+
+const handleLoginRedirect = () => {
+    window.open(ECOSYSTEM_URL, '_blank');
+};
+
+const handleShare = () => {
+const url = `https://www.themoviedb.org/${typeStr}/${movie.id}`;
+const text = `${t.share} "${movie.title || movie.name}" !`;
+if (navigator.share) {
+navigator.share({ title: 'LevelMovie', text: text, url: url }).catch(()=>{});
+} else {
+copyToClipboardFallback(`${text} ${url}`);
+showToast(t.linkCopied, 'success');
+}
+};
+
+const getTrailerKey = () => {
+if (!details?.videos?.results) return '';
+const frTrailer = details.videos.results.find(v => v.type === 'Trailer' && v.site === 'YouTube' && v.iso_639_1 === 'fr');
+if (frTrailer) return frTrailer.key;
+const anyTrailer = details.videos.results.find(v => v.type === 'Trailer' && v.site === 'YouTube');
+return anyTrailer ? anyTrailer.key : (details.videos.results.find(v => v.site === 'YouTube')?.key || '');
+};
+
+const getFormatRuntime = () => {
+if(!details) return '';
+if (details.runtime) {
+const h = Math.floor(details.runtime / 60);
+const m = details.runtime % 60;
+return `${h}h ${m}m`;
+} else if (details.episode_run_time && details.episode_run_time.length > 0) {
+return `${details.episode_run_time[0]} min/ep`;
+}
+return '';
+};
+
+const getDirector = () => {
+if(!details) return t.notSpecified;
+let directors = [];
+if (details.credits && details.credits.crew) {
+directors = details.credits.crew.filter(c => c.job === 'Director').map(c => c.name);
+}
+if (directors.length === 0 && details.created_by) {
+directors = details.created_by.map(c => c.name);
+}
+return directors.length > 0 ? directors.join(', ') : t.notSpecified;
+};
+
+const renderIframe = () => {
+if (modalMode === 'play') {
+    return (
+        <div className="absolute inset-0 w-full h-full bg-black overflow-hidden flex items-center justify-center">
+            {/* Image de fond simulée avec effet flou pour "teasing" */}
+            <img src={`${IMAGE_ORIGINAL}${movie.backdrop_path}`} className="absolute inset-0 w-full h-full object-cover opacity-50 scale-110 blur-xl" alt="" />
+            
+            <div className="absolute inset-0 bg-[#060608]/60 z-10 flex items-center justify-center p-4">
+                {/* Rectangle Horizontal Prenant l'espace */}
+                <div className="relative z-20 bg-[#0a0a0f]/90 border border-[#a855f7]/40 rounded-3xl p-6 md:p-10 w-full max-w-4xl shadow-[0_0_80px_rgba(168,85,247,0.5)] backdrop-blur-2xl animate-in zoom-in duration-500 flex flex-col md:flex-row items-center gap-8">
+                    
+                    <div className="flex-1 text-center md:text-left">
+                        <div className="w-16 h-16 bg-[#a855f7]/10 rounded-full flex items-center justify-center mx-auto md:mx-0 mb-6 shadow-inner border border-[#a855f7]/20">
+                            <Key className="w-8 h-8 text-[#a855f7]" />
+                        </div>
+                        <h3 className="text-xl md:text-3xl font-black text-white mb-3 uppercase tracking-widest">{t.premiumModalTitle}</h3>
+                        <p className="text-white/60 text-[11px] md:text-sm leading-relaxed text-justify md:text-left">
+                            {t.premiumModalDesc}
+                        </p>
+                    </div>
+                    
+                    <div className="hidden md:block w-px h-32 bg-white/10"></div>
+                    <div className="md:hidden w-full h-px bg-white/10"></div>
+
+                    <div className="flex-1 w-full flex flex-col gap-4">
+                        <button onClick={handleLoginRedirect} className="relative group overflow-hidden w-full py-4 md:py-5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl text-xs md:text-sm font-black uppercase tracking-widest shadow-[0_0_25px_rgba(168,85,247,0.4)] transition-all active:scale-95 outline-none flex items-center justify-center gap-3 border border-purple-500/50 hover:shadow-[0_0_40px_rgba(168,85,247,0.6)]">
+                            <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-white/0 via-white/30 to-white/0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></span>
+                            <Key className="w-4 h-4 md:w-5 md:h-5 relative z-10" />
+                            <span className="relative z-10">{t.getKeyBtn}</span>
+                        </button>
+
+                        <a href="https://movie.levelup-ecosystem.com/movie" target="_blank" rel="noreferrer" className="w-full py-4 md:py-5 bg-white/5 hover:bg-white/10 text-white/80 hover:text-white rounded-xl text-xs md:text-sm font-bold uppercase tracking-widest transition-all outline-none border border-white/10 flex items-center justify-center gap-2 no-underline active:scale-95">
+                            <Play className="w-4 h-4 md:w-5 md:h-5" />
+                            <span>{t.openLevelMovieBtn}</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+if (modalMode === 'info') {
+const tKey = getTrailerKey();
+if (movie.backdrop_path) {
+return (
+<div className="absolute inset-0 w-full h-full group cursor-pointer bg-black" onClick={() => {
+if (tKey) {
+setIframeLoading(true);
+setModalMode('trailer');
+}
+else showToast(t.notFound, 'error');
+}}>
+<img src={`${IMAGE_ORIGINAL}${movie.backdrop_path}`} className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-30 transition-opacity duration-500" alt="" draggable="false" />
+{tKey && (
+<div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+<div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-black/60 border border-white/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-[#a855f7]/90 group-hover:border-[#a855f7] transition-all shadow-[0_0_30px_rgba(0,0,0,0.5)] backdrop-blur-sm">
+<Play className="w-8 h-8 md:w-10 md:h-10 fill-white text-white ml-1 md:ml-1.5 opacity-80 group-hover:opacity-100" />
+</div>
+<span className="mt-4 text-[10px] md:text-xs font-bold text-white/70 uppercase tracking-[0.2em] group-hover:text-white transition-colors">{t.trailer}</span>
+</div>
+)}
+</div>
+);
+}
+return <div className="absolute inset-0 bg-black flex items-center justify-center text-white/30"><Film className="w-16 h-16" /></div>;
+}
+
+if (modalMode === 'trailer') {
+const tKey = getTrailerKey();
+if (tKey) {
+return (
+<>
+<div className="absolute inset-0 flex items-center justify-center bg-black/80 z-0">
+<div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#a855f7]"></div>
+</div>
+<iframe key={`trailer-${tKey}`} className={`absolute inset-0 w-full h-full bg-black z-10 transition-opacity duration-500 ${iframeLoading ? 'opacity-0' : 'opacity-100'}`} src={`https://www.youtube-nocookie.com/embed/${tKey}?autoplay=1&controls=1&modestbranding=1&rel=0&playsinline=1&showinfo=0&fs=1`} onLoad={() => setIframeLoading(false)} allow="autoplay; encrypted-media; picture-in-picture" frameBorder="0" allowFullScreen></iframe>
+</>
+);
+}
+return <div className="absolute inset-0 bg-black flex flex-col items-center justify-center text-white/50"><Clapperboard className="w-12 h-12 mb-2 opacity-50"/><span>{t.notFound}</span></div>;
+}
+};
+
+return (
+<div className="fixed inset-0 z-[8000] bg-[#0a0a0f] flex flex-col overflow-x-hidden overflow-y-auto no-scrollbar animate-in fade-in duration-300">
+<div className="w-full flex-1 flex flex-col bg-[#0a0a0f] z-10 relative min-h-screen">
+    {/* HEADER PLEIN ÉCRAN */}
+    <div className="w-full bg-black/60 backdrop-blur-md border-b border-white/5 flex justify-between items-center px-4 md:px-10 py-3 md:py-4 shrink-0 sticky top-0 z-[60] shadow-md">
+    <div className="flex items-center gap-2">
+    <LevelMovieLogo className="w-5 h-5 md:w-6 md:h-6 text-[#a855f7]" />
+    <span className="text-white font-black tracking-[0.2em] text-sm md:text-base uppercase drop-shadow-md">Level<span className="text-[#a855f7]">Movie</span></span>
+    </div>
+    <button onClick={onClose} className="flex items-center gap-2 px-5 py-2.5 bg-white/5 text-white/50 hover:text-white border border-white/10 hover:border-white/20 hover:bg-white/10 rounded-full text-[10px] md:text-xs font-black uppercase tracking-widest transition-all shadow-sm active:scale-95 outline-none">
+    <X className="w-4 h-4 md:w-5 md:h-5" /> <span className="hidden sm:inline">{t.closePlayer}</span>
+    </button>
+    </div>
+
+    {/* LECTEUR VIDÉO (Prend toute la largeur) */}
+    <div className="relative pt-[56.25%] md:h-[70vh] md:pt-0 w-full bg-black shrink-0 overflow-hidden border-b border-white/10 shadow-lg flex items-center justify-center">
+    {loading ? (
+    <div className="absolute inset-0 flex items-center justify-center bg-black/80">
+    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#a855f7]"></div>
+    </div>
+    ) : error ? (
+    <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060608] text-center p-6 border-b border-[#a855f7]/30">
+    <LevelMovieLogo className="w-12 h-12 text-[#a855f7] mb-6 opacity-80" />
+    <div className="bg-red-500/10 p-4 rounded-full mb-4">
+    <AlertTriangle className="w-8 h-8 text-red-400" />
+    </div>
+    <h3 className="text-lg font-black mb-2 text-white uppercase tracking-widest drop-shadow-md">{t.notFound}</h3>
+    </div>
+    ) : renderIframe()}
+    </div>
+
+    {/* CORPS DE LA PAGE */}
+    <div className="p-5 md:p-10 lg:p-14 shrink-0 bg-gradient-to-b from-[#15092a]/30 to-[#0a0a0f] flex-1 pb-32 w-full mx-auto">
+
+    {/* UI SIMULÉE DES SERVEURS LORSQUE LE MODE "PLAY" EST ACTIF */}
+    {modalMode === 'play' && (
+        <div className="mb-8 flex flex-col gap-5 bg-black/40 p-5 md:p-6 rounded-2xl border border-white/5 shadow-inner max-w-5xl mx-auto animate-in slide-in-from-bottom-4">
+            <div className="flex justify-between items-center mb-2">
+                <span className="text-[11px] font-black text-white/70 uppercase tracking-widest"><Server className="w-4 h-4 inline mr-2 text-[#a855f7]" /> {t.externalSources}</span>
+                <button onClick={() => setModalMode('info')} className="text-[10px] font-bold text-white/50 hover:text-white uppercase tracking-widest border border-white/10 px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors outline-none"><Info className="w-3 h-3 inline mr-1" /> {t.movieInfo}</button>
+            </div>
+            <p className="text-[10px] text-[#a855f7] mb-2 font-bold uppercase tracking-widest">
+                <Info className="w-3 h-3 inline mr-1" /> {t.audioTip}
+            </p>
+            <div className="flex flex-wrap gap-3">
+                <button className="px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase transition-all outline-none bg-[#a855f7] text-white shadow-[0_0_15px_rgba(168,85,247,0.3)] pointer-events-none">GLOBAL</button>
+                <button className="px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase transition-all outline-none bg-white/5 text-white/70 border border-white/10 pointer-events-none">MULTI</button>
+                <button className="px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase transition-all outline-none bg-white/5 text-white/70 border border-white/10 pointer-events-none">ALPHA</button>
+                <button className="px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase transition-all outline-none bg-white/5 text-white/70 border border-white/10 pointer-events-none">BETA</button>
+            </div>
+        </div>
+    )}
+
+    {(modalMode === 'info' || modalMode === 'trailer') && details && (
+    <div className="flex flex-col lg:flex-row gap-10 lg:gap-16 max-w-7xl mx-auto">
+    <div className="flex-1">
+    <h2 className="text-4xl md:text-6xl font-black mb-4 text-white uppercase tracking-tighter drop-shadow-lg leading-tight">
+    {movie.title || movie.name || movie.original_name}
+    </h2>
+    <div className="text-[#a855f7] italic text-base md:text-lg font-medium mb-6 drop-shadow-sm flex items-center gap-2">
+    <span>{details.tagline ? `"${details.tagline}"` : ''}</span>
+    </div>
+
+    <div className="flex items-center space-x-4 mb-8 flex-wrap gap-y-4">
+    <span className="text-green-400 font-black text-xs md:text-sm uppercase tracking-widest border border-green-400/30 px-3 py-1.5 rounded bg-green-400/10 shadow-sm">{t.match}</span>
+    {details.status && <span className="text-blue-400 font-bold text-xs md:text-sm uppercase tracking-widest border border-blue-400/30 px-3 py-1.5 rounded bg-blue-400/10">{details.status}</span>}
+    <span className="text-white/80 font-bold text-sm md:text-base border-l border-white/20 pl-4">{(movie.release_date || movie.first_air_date || '').substring(0, 4)}</span>
+    <span className="text-white/80 font-bold text-sm md:text-base border-l border-white/20 pl-4">{getFormatRuntime()}</span>
+    {details.original_language && <span className="text-white/60 font-bold text-xs uppercase tracking-widest border-l border-white/20 pl-4">{t.originalLang}: {details.original_language.toUpperCase()}</span>}
+    <span className="px-2.5 py-1.5 border border-white/20 rounded text-[10px] font-bold text-white uppercase tracking-widest bg-white/5 shadow-sm border-l border-white/20 pl-4 ml-2">HD 1080p</span>
+    </div>
+
+    <div className="mb-6">
+    <span className="text-white/40 font-bold text-[10px] uppercase tracking-widest block mb-1">{t.originalTitle}</span>
+    <span className="text-white/70 font-medium text-sm italic">{details.original_title || details.original_name || t.notSpecified}</span>
+    </div>
+
+    {/* BOUTONS D'ACTION DU FILM (MODE VISITEUR) */}
+    <div className="flex flex-col sm:flex-row flex-wrap gap-4 mb-8">
+        
+        {/* VRAI BOUTON LECTURE QUI OUVRE LA VRAIE MODALE (FLOUTÉE) */}
+        <button onClick={() => { setModalMode('play'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="relative group overflow-hidden flex-1 items-center justify-center flex gap-3 px-6 py-4 bg-white text-black rounded-xl text-xs md:text-sm font-black uppercase tracking-widest transition-all duration-300 shadow-[0_0_25px_rgba(255,255,255,0.4)] hover:shadow-[0_0_35px_rgba(255,255,255,0.6)] active:scale-95 outline-none">
+            <Play className="w-5 h-5 fill-black relative z-10" /> 
+            <span className="relative z-10">{t.playMovie}</span>
+        </button>
+
+        {/* Bande-Annonce */}
+        <button
+            onClick={() => {
+                if (modalMode !== 'trailer') {
+                    setIframeLoading(true);
+                    setModalMode('trailer');
+                    window.scrollTo({top: 0, behavior: 'smooth'});
+                }
+            }}
+            disabled={modalMode === 'trailer'}
+            className={`flex-1 items-center justify-center flex gap-3 px-6 py-4 rounded-xl text-xs md:text-sm font-black uppercase tracking-widest transition-all active:scale-95 outline-none ${
+                modalMode === 'trailer'
+                ? 'bg-[#a855f7]/10 border border-[#a855f7]/50 text-[#a855f7] cursor-default shadow-inner'
+                : 'bg-white/5 border border-white/20 text-white hover:bg-white/10 backdrop-blur-md shadow-md'
+            }`}>
+            {modalMode === 'trailer' ? (
+                <>
+                    <div className="flex gap-1.5 items-center justify-center">
+                        <div className="w-2 h-2 bg-[#a855f7] rounded-full animate-bounce"></div>
+                        <div className="w-2 h-2 bg-[#a855f7] rounded-full animate-bounce" style={{animationDelay: "0.1s"}}></div>
+                        <div className="w-2 h-2 bg-[#a855f7] rounded-full animate-bounce" style={{animationDelay: "0.2s"}}></div>
+                    </div>
+                    <span>{t.trailerPlaying}</span>
+                </>
+            ) : (
+                <><Clapperboard className="w-5 h-5" /> <span>{t.trailer}</span></>
+            )}
+        </button>
+
+        {/* Watch Party (Ouvre le Pop-Up Premium Classique) */}
+        <button onClick={onRequirePremium} className={`flex-1 items-center justify-center flex gap-3 px-6 py-4 bg-white/5 border border-[#a855f7]/50 text-white rounded-xl text-xs md:text-sm font-bold uppercase tracking-widest hover:bg-[#a855f7]/20 hover:border-[#a855f7] transition-all active:scale-95 outline-none shadow-md`}>
+            <WatchPartySVG className="w-5 h-5 text-[#a855f7]" /> <span>{t.createPartyBtn}</span>
+        </button>
+    </div>
+
+    <div className="markdown-pro pr-2 text-justify text-base md:text-lg leading-relaxed text-white/80">
+    {movie.overview ? movie.overview.split('\n').filter(p=>p.trim()).map((p,i) => <p key={i} className="mb-4">{p}</p>) : <p>{t.noDesc}</p>}
+    </div>
+
+    <div className="mt-10 flex gap-4 pt-8 border-t border-white/10">
+    <button onClick={() => toggleWatchlist(movie)} className={`flex-1 flex items-center justify-center gap-3 px-6 py-4 rounded-xl border transition-all active:scale-95 outline-none ${isAddedToWatchlist ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-white/5 border-white/20 text-white/80 hover:bg-white/10'}`}>
+    {isAddedToWatchlist ? <><CheckCircle className="w-6 h-6" /><span className="text-xs md:text-sm font-bold uppercase tracking-widest">{t.alreadyInList}</span></> : <><Plus className="w-6 h-6 text-[#a855f7]" /><span className="text-xs md:text-sm font-bold uppercase tracking-widest">{t.addToList}</span></>}
+    </button>
+    <button onClick={handleShare} className="flex items-center justify-center gap-3 px-8 py-4 rounded-xl border border-white/20 bg-white/5 text-white/80 hover:text-white hover:bg-white/10 transition-all active:scale-95 outline-none">
+    <Share2 className="w-6 h-6 text-blue-400" />
+    </button>
+    </div>
+    </div>
+
+    <div className="w-full lg:w-[40%] space-y-8 bg-black/40 p-6 md:p-8 rounded-3xl border border-white/5 shadow-inner h-fit">
+    <div>
+    <span className="text-white/40 font-bold block mb-4 uppercase tracking-widest text-xs flex items-center gap-2"><Users className="w-5 h-5 text-[#a855f7]" /> <span>{t.cast}</span></span>
+    <div className="flex gap-5 overflow-x-auto no-scrollbar pb-3 row-container cursor-grab active:cursor-grabbing">
+    {details.credits?.cast?.slice(0, 15).map(c => (
+    <div key={c.id} className="flex flex-col items-center min-w-[80px] gap-2 shrink-0 select-none">
+    <img src={c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=151520&color=a855f7`} className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border border-white/10 shadow-md bg-black/50" draggable="false" alt=""/>
+    <span className="text-[10px] md:text-xs text-white/90 text-center font-bold w-[90px] truncate px-1">{c.name}</span>
+    {c.character && <span className="text-[9px] md:text-[10px] text-[#a855f7] truncate w-[90px] text-center">{c.character}</span>}
+    </div>
+    )) || <span className="text-white/50 text-sm">{t.noCasting}</span>}
+    </div>
+    </div>
+    <div className="w-full h-px bg-white/10"></div>
+    <div>
+    <span className="text-white/40 font-bold block mb-2 uppercase tracking-widest text-xs flex items-center gap-2"><Film className="w-5 h-5 text-[#a855f7]" /> {t.director}</span>
+    <span className="text-white/90 font-medium text-sm block mt-2">{getDirector()}</span>
+    </div>
+    </div>
+    </div>
+    )}
+
+    {details && details.similar?.results?.length > 0 && (
+    <div className="mt-16 pt-10 border-t border-white/10 max-w-7xl mx-auto">
+    <h3 className="text-white/90 text-lg md:text-xl font-black mb-6 uppercase tracking-[0.2em] border-l-4 border-[#a855f7] pl-4">{t.similar}</h3>
+    <div className="flex overflow-x-auto gap-5 no-scrollbar pb-6 row-container cursor-grab active:cursor-grabbing">
+    {details.similar.results.slice(0, 10).map(sm => {
+    if(!sm.poster_path) return null;
+    return (
+    <div key={sm.id} className="relative flex-none cursor-pointer rounded-2xl overflow-hidden shadow-xl border border-white/5 bg-[#151520] hover:scale-105 transition-transform w-[140px] md:w-[180px] h-[210px] md:h-[270px]" onClick={() => onSelectSimilar(sm)}>
+    <img className="object-cover w-full h-full" src={`${IMAGE_BASE_URL}${sm.poster_path}`} loading="lazy" draggable="false" alt=""/>
+    </div>
+    )
+    })}
+    </div>
+    </div>
+    )}
+    </div>
+</div>
+
+</div>
+);
+}
+
+const rootElement = document.getElementById('root');
+const root = createRoot(rootElement);
+root.render(<App />);
+</script>
+</body>
+</html>
